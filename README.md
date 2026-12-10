@@ -16,7 +16,7 @@ Built for **Aevum Builder Challenge #1** on the QDay Aevum testnet (chain `44005
 | **PQTreasury** (quantum-safe owner) | [`0x8d3db3befaa9ed8b04f202c331c9cb53cf1156a1`](https://explorer-test.qday.info/address/0x8d3db3befaa9ed8b04f202c331c9cb53cf1156a1#code) ✅ verified · [dashboard view](https://rokit12.github.io/qdayio/?owner=0x8d3db3befaa9ed8b04f202c331c9cb53cf1156a1) |
 | **ERC-8004 Reputation Registry** | [`0x43cd77d0574fdfddd330af0df3cf71b68131380d`](https://explorer-test.qday.info/address/0x43cd77d0574fdfddd330af0df3cf71b68131380d#code) ✅ verified |
 | **Demo agent** | ERC-8004 agent `#1` · wallet [`0xE302307F91bB86E47AA4052b23e3b10Ba62ae201`](https://explorer-test.qday.info/address/0xE302307F91bB86E47AA4052b23e3b10Ba62ae201) · [registration tx](https://explorer-test.qday.info/tx/0x69a67bca9e0ec3316503a6d44c997f93b8a154ab151ffb18ab6ad3b5e068903f) |
-| **Demo video** | **[youtu.be/_crRl6H7aco](https://youtu.be/_crRl6H7aco)** (3:31, live Aevum testnet footage) |
+| **Demo video** | **[youtube.com/watch?v=FwX2NJB0q9g](https://www.youtube.com/watch?v=FwX2NJB0q9g)** (3:22, live Aevum testnet footage, incl. the quantum-safe treasury) |
 | **Live dashboard** | **[rokit12.github.io/qdayio](https://rokit12.github.io/qdayio/)** (reads the live testnet; connect MetaMask as owner to act) |
 
 ## 📑 Table of contents
