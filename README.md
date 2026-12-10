@@ -13,6 +13,7 @@ Built for **Aevum Builder Challenge #1** on the QDay Aevum testnet (chain `44005
 | **Settlement token** | tUSD8 `0x456569838f1d43009A91ebA4263147Afd7233483` (6 decimals) |
 | **AllowanceVault** | [`0x79af8e1901452ad96ff8b7556ea5255b5aca170b`](https://explorer-test.qday.info/address/0x79af8e1901452ad96ff8b7556ea5255b5aca170b#code) ✅ verified |
 | **ERC-8004 Identity Registry** | [`0x8dc046c9270b83b8cdc907e50ddd03092e06be55`](https://explorer-test.qday.info/address/0x8dc046c9270b83b8cdc907e50ddd03092e06be55#code) ✅ verified |
+| **PQTreasury** (quantum-safe owner) | [`0x8d3db3befaa9ed8b04f202c331c9cb53cf1156a1`](https://explorer-test.qday.info/address/0x8d3db3befaa9ed8b04f202c331c9cb53cf1156a1#code) ✅ verified · [dashboard view](https://rokit12.github.io/qdayio/?owner=0x8d3db3befaa9ed8b04f202c331c9cb53cf1156a1) |
 | **ERC-8004 Reputation Registry** | [`0x43cd77d0574fdfddd330af0df3cf71b68131380d`](https://explorer-test.qday.info/address/0x43cd77d0574fdfddd330af0df3cf71b68131380d#code) ✅ verified |
 | **Demo agent** | ERC-8004 agent `#1` · wallet [`0xE302307F91bB86E47AA4052b23e3b10Ba62ae201`](https://explorer-test.qday.info/address/0xE302307F91bB86E47AA4052b23e3b10Ba62ae201) · [registration tx](https://explorer-test.qday.info/tx/0x69a67bca9e0ec3316503a6d44c997f93b8a154ab151ffb18ab6ad3b5e068903f) |
 | **Demo video** | **[youtu.be/_crRl6H7aco](https://youtu.be/_crRl6H7aco)** (3:31, live Aevum testnet footage) |
@@ -33,6 +34,8 @@ Demo amounts are scaled 100× down to fit the faucet's 1 tUSD8.
 | ⚡ Gasless x402 payment settled by the merchant (agent paid 0 gas) | [`0xb849a53f…`](https://explorer-test.qday.info/tx/0xb849a53f5114ad435661bc1846c91b9bbb9ff3cf5eedfe03e41e90b3fae097d8) |
 | ⭐ Merchant rates agent #1 in the ERC-8004 Reputation Registry | [`0x781dd0b2…`](https://explorer-test.qday.info/tx/0x781dd0b248a2bab892fcd1744cf922d776431483e06784b2f3924a7e323ae2b2) |
 | ✅ Owner approves the 0.45 tUSD8 request | [`0x69ee82fc…`](https://explorer-test.qday.info/tx/0x69ee82fcf3c3b736e45c89a444300f7f262c8a70ee00e4baae2c269eeb141fde) |
+| 🔏 **Quantum-safe owner** approves a request (Lamport key #4) | [`0x54b8ca83…`](https://explorer-test.qday.info/tx/0x54b8ca83a7bff6590fd18efb1da84b66602041c1d45891076e79aeff775aab36) |
+| 🛡️ **Forged quantum-safe owner action reverted** (`BadSignature`) | [`0xcc8b7275…`](https://explorer-test.qday.info/tx/0xcc8b7275da3843a865f12d631586b09f3be5d1db9c50afacbfc44803f77c2528) |
 | ⛔ Owner freezes every agent | [`0xe9770ec1…`](https://explorer-test.qday.info/tx/0xe9770ec1fd68d4de5c5e26b47d7531e0317adecfef47310902a2cd76437c0c8e) |
 
 ---
@@ -47,6 +50,7 @@ AI agents are starting to buy things: API credits, hosting, data feeds. Today yo
 
 | Layer | What it does |
 |---|---|
+| **Quantum-safe treasury (PQTreasury)** | The owner's powers are authorised by **Lamport hash-based signatures** that resist quantum attacks. Agents keep cheap capped keys; a classical guardian can only freeze. [Details](docs/POST_QUANTUM.md) |
 | **AllowanceVault.sol** | Session keys with a per-payment cap, rolling 24h cap, merchant allowlist and expiry. An approval queue for over-cap payments. Instant revoke, emergency freeze, invoice replay protection |
 | **Gasless payments (EIP-712)** | The agent signs a `PayIntent`; anyone (usually the merchant) relays `payWithSig`. The agent needs **zero gas** |
 | **x402 paywall** | HTTP 402 → agent signs → merchant settles on Aevum → data. Shipped as a drop-in **Express/Node middleware** |
@@ -154,7 +158,7 @@ Fund the **owner**, **agent** and **merchant A** addresses with tQDAY.
 
 ### 2. Test, deploy, verify
 ```bash
-npm test                 # 41 tests
+npm test                 # 50 tests
 npm run deploy           # registries (or reuses canonical ERC-8004) + vault → deployments/aevum.json
 # then run the verify commands it prints
 ```
@@ -185,7 +189,7 @@ npm run notify               # Telegram alerts (console dry-run without a token)
 
 ### Docker (judges)
 ```bash
-docker compose run --rm test                     # 41 tests, no keys needed
+docker compose run --rm test                     # 50 tests, no keys needed
 docker compose run --rm cli npm run deploy       # with .env filled in
 docker compose up -d merchant dashboard notify
 docker compose run --rm cli npm run x402
@@ -200,6 +204,18 @@ npm run deploy && npm run register-agent && npm run setup && npm run agent
 ```
 
 ---
+
+## Quantum-safe treasury
+
+Owner actions go through `PQTreasury`, authorised by **Lamport one-time signatures** (keccak256 only, quantum-resistant) on a key chain. Anyone can relay an action; the relayer gains nothing. A classical guardian can **only** freeze agents.
+
+```bash
+npm run pq -- deploy && npm run pq -- fund 0.30 && npm run pq -- deposit 0.30
+npm run pq -- allow-freeze && npm run pq -- grant 1 0.05 0.12 48
+VAULT_OWNER=<treasury> npm run agent
+npm run pq -- approve <id>   ·   npm run pq -- panic   ·   npm run pq -- unfreeze
+```
+Design, costs (~0.5M gas ≈ 0.0005 tQDAY per action) and live proof: [docs/POST_QUANTUM.md](docs/POST_QUANTUM.md).
 
 ## Using it from any AI assistant (MCP)
 
@@ -288,9 +304,9 @@ EIP-712: `PayIntent(address owner,address merchant,uint256 amount,bytes32 invoic
 
 ## Security
 
-- Full threat model (19 threats): [docs/SECURITY.md](docs/SECURITY.md)
+- Full threat model (22 threats): [docs/SECURITY.md](docs/SECURITY.md)
 - Static analysis: [docs/SLITHER.md](docs/SLITHER.md). **0 medium/high**; CI fails on any medium or high finding
-- **41 tests**: caps, window reset, allowlist, expiry, replay, revoke and allowlist wipe, freeze, cross-owner isolation, the approval queue, signed payments (relay, replay, expiry, tampering, forged signers, domain separation), identity-bound sessions (transfer, unset, wallet rotation), reputation (averaging, tags, revocation, self-feedback, exact event decoding)
+- **50 tests** (incl. 9 for the quantum-safe treasury: forgery, tampering, replay, key rotation, guardian scope, end-to-end with the vault): caps, window reset, allowlist, expiry, replay, revoke and allowlist wipe, freeze, cross-owner isolation, the approval queue, signed payments (relay, replay, expiry, tampering, forged signers, domain separation), identity-bound sessions (transfer, unset, wallet rotation), reputation (averaging, tags, revocation, self-feedback, exact event decoding)
 - **Prompt-injection demo is real:** `llm-agent:gullible` turns off the agent's own checks; the contract alone stops the wire
 
 ## Known constraints
@@ -315,7 +331,7 @@ EIP-712: `PayIntent(address owner,address merchant,uint256 amount,bytes32 invoic
 - **Distribution on two sides:** the MCP server and SDK for agent builders, and the x402 middleware for API sellers. Every merchant that accepts it brings agents, and the reverse
 
 ## Tech stack
-Solidity 0.8.24 · OpenZeppelin 5.0.2 · ERC-8004 · EIP-712 · x402 · MCP · Hardhat · viem · Node.js · Claude/OpenAI tool calling · vanilla HTML/JS · Telegram Bot API · Slither · Docker · GitHub Actions
+Solidity 0.8.24 · OpenZeppelin 5.0.2 · Lamport hash-based signatures · ERC-8004 · EIP-712 · x402 · MCP · Hardhat · viem · Node.js · Claude/OpenAI tool calling · vanilla HTML/JS · Telegram Bot API · Slither · Docker · GitHub Actions
 
 ## License
 MIT

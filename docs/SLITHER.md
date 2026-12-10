@@ -24,3 +24,15 @@ slither . --hardhat-ignore-compile --filter-paths "node_modules|contracts/test" 
 | `timestamp` | 6 | Expiry, rolling 24h window and signature deadlines are inherently time-based. Validators can skew `block.timestamp` by seconds, which is irrelevant at the hour/day granularity used here |
 | `reentrancy-benign` | 1 | `deposit()` writes the balance after `transferFrom` to measure the amount actually received (fee-on-transfer safe). The function is `nonReentrant`, and the token is the immutable tUSD8 address |
 | `assembly` | 1 | `ReputationRegistry._emitFeedback` emits the 11-field ERC-8004 `NewFeedback` event with `log4`, to stay within the legacy compiler's stack limit. A unit test decodes it with the standard ABI and checks every field |
+
+## PQTreasury (added later)
+
+| Detector | Resolution |
+|---|---|
+| `arbitrary-send-eth`, `low-level-calls` (execute) | By design: a wallet calls the target/value/data that the owner signed with a Lamport signature. Annotated |
+| `reentrancy-events` | Fixed: events are emitted before external calls; the nonce and key rotate before the call |
+| `missing-zero-check` (guardian) | By design: `address(0)` disables the classical emergency path. Annotated |
+| `missing-zero-check` (execute target) | Accepted: calling `address(0)` is harmless and still needs a valid signature |
+| `unindexed-event-address` | Fixed: `GuardianSet` and `FreezableVaultSet` index their addresses |
+
+The CI gate (`--fail-medium`) passes.

@@ -33,6 +33,9 @@ Allowance Vault assumes the **agent is untrusted**: it might be buggy, its key m
 | T16 | Agent identity sold or transferred, or key rotated | Identity-bound sessions check `getAgentWallet(agentId) == agent` on every payment; the ERC-8004 registry clears agentWallet on transfer | Contract (tested) |
 | T17 | LLM or MCP client manipulated by untrusted content | Tools expose capabilities, not keys; the gullible-mode demo disables local checks and the contract still blocks | Contract + tools |
 | T18 | Agent claims someone else's ERC-8004 id to farm reputation | Merchant only rates when `getAgentWallet(agentId)` equals the recovered payer; the registry forbids self-feedback | Middleware + registry (tested) |
+| T20 | Quantum attacker recovers the owner's ECDSA key from a public key | Owner powers live in PQTreasury behind Lamport (hash-based) signatures; see POST_QUANTUM.md | Contract (tested + live) |
+| T21 | Lamport key reuse leaks enough secrets to forge | Each action rotates to a signed next commitment; the CLI refuses to sign a second digest per key and dry-runs without revealing the signature | Contract + CLI |
+| T22 | Compromised guardian key | Guardian can only freeze an allowlisted vault; it cannot spend, grant, unfreeze or change settings (`NotSelf`) | Contract (tested + live) |
 | T19 | Fake reputation via Sybil merchants | `getSummary` requires an explicit client list; consumers should filter to merchants they trust | Registry design (ERC-8004) |
 
 ## Residual risks and notes

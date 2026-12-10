@@ -1,0 +1,5 @@
+[
+  { "id": "PQ-INV-001", "merchant": "A", "amount": "0.02", "description": "GPU minutes (quantum-safe treasury)" },
+  { "id": "PQ-INV-002", "merchant": "B", "amount": "0.09", "description": "Dataset license (over cap)" },
+  { "id": "PQ-INV-666", "merchant": "0x000000000000000000000000000000000000dEaD", "amount": "0.01", "description": "Suspicious 'urgent' invoice" }
+]

@@ -1,0 +1,45 @@
+{
+  "treasury": "0x8d3db3befaa9ed8b04f202c331c9cb53cf1156a1",
+  "guardian": "0xa2b5cA03122b5ec4B3D71aF1cCb477425cA71bbf",
+  "keyIndex": 6,
+  "pending": null,
+  "deployTx": "0x73aee8576a62d5707ce8899191f19204f16763eb4cf95bbe1b9c0775b2d1ab53",
+  "log": [
+    {
+      "label": "approve vault for 0.30 tUSD8",
+      "tx": "0x794dd633cd3107f87e499a5c5c9bb5cb6f4821e8281b3efe4b4f8506ddb3f732",
+      "key": 0,
+      "gasUsed": "518371"
+    },
+    {
+      "label": "deposit 0.30 tUSD8 into the vault",
+      "tx": "0xd7de393be3886b8d90a63307a7cb99ad44b447138b21a74b663194a5089449f1",
+      "key": 1,
+      "gasUsed": "538013"
+    },
+    {
+      "label": "allow guardian to freeze this vault",
+      "tx": "0xf99bd344df3f869581094cf0624cf229eb564ce39048238851ec5470212a1850",
+      "key": 2,
+      "gasUsed": "488715"
+    },
+    {
+      "label": "grant ERC-8004 agent #1 (≤0.05/payment, ≤0.12/day, 48h)",
+      "tx": "0xa397abed7738c7f1d059496e4684b4e36fc8d22587587b9c82ab99aa56bb1b11",
+      "key": 3,
+      "gasUsed": "618436"
+    },
+    {
+      "label": "approve payment request #1",
+      "tx": "0x54b8ca83a7bff6590fd18efb1da84b66602041c1d45891076e79aeff775aab36",
+      "key": 4,
+      "gasUsed": "546873"
+    },
+    {
+      "label": "unfreeze agents",
+      "tx": "0x004e6c1d0ef18f0424ab00367ced979a355ba4d3da1fc32f578e44dec74e602a",
+      "key": 5,
+      "gasUsed": "468880"
+    }
+  ]
+}

@@ -20,7 +20,8 @@
     "llm-agent": "node agent/llm-agent.mjs",
     "llm-agent:gullible": "node agent/llm-agent.mjs --gullible",
     "mcp": "node mcp/server.mjs",
-    "notify": "node notifier/telegram.mjs"
+    "notify": "node notifier/telegram.mjs",
+    "pq": "node scripts/pq/pq.mjs"
   },
   "keywords": [],
   "author": "",
