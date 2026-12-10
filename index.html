@@ -103,6 +103,7 @@
     <p class="muted">Freezing blocks every agent key at once. Use it if a key leaks or an agent misbehaves.</p>
     <button class="danger" id="freezeBtn" style="width:100%">Freeze all agents</button>
     <p class="muted" style="margin-top:12px">Contract: <a id="vaultLink" class="mono" target="_blank" rel="noopener">–</a></p>
+    <p class="muted" id="pqLinkWrap" style="display:none">🔏 Quantum-safe owner: <a id="pqLink" href="#">view the Lamport-signed treasury</a></p>
   </section>
 
   <section class="card wide">
@@ -372,7 +373,16 @@ function renderSteps(st) {
 async function refresh() {
   if (!VAULT) { $("setupCard").style.display = ""; return; }
   $("vaultLink").href = `${EXPLORER}/address/${VAULT}`; $("vaultLink").textContent = short(VAULT);
-  const owner = me || cfg.owner;
+  if (cfg.pqTreasury) { $("pqLinkWrap").style.display = ""; $("pqLink").href = `?owner=${cfg.pqTreasury}`; }
+  // ?owner=0x… shows any owner's vault read-only (e.g. the quantum-safe PQTreasury).
+  const qOwner = new URLSearchParams(location.search).get("owner");
+  const viewOwner = qOwner && isAddress(qOwner) ? getAddress(qOwner) : null;
+  const owner = viewOwner || me || cfg.owner;
+  if (viewOwner) {
+    const pq = cfg.pqTreasury && viewOwner.toLowerCase() === cfg.pqTreasury.toLowerCase();
+    $("acctChip").textContent = `Viewing ${pq ? "🔏 quantum-safe treasury" : "owner"} ${short(viewOwner)} (read-only)`;
+    $("acctChip").className = "chip ok";
+  }
   const st = { connected: !!me };
   if (me) {
     st.network = (await wallet.getChainId().catch(() => 0)) === aevum.id;

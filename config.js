@@ -10,5 +10,6 @@ window.VAULT_CONFIG = {
   "registrySource": "deployed",
   "deployTx": "0x249cf8115cd68fa81d65464c7b80a7ac2fc46bd58b691091e01f11a3702f554e",
   "deployBlock": 5362965,
-  "owner": "0xa2b5cA03122b5ec4B3D71aF1cCb477425cA71bbf"
+  "owner": "0xa2b5cA03122b5ec4B3D71aF1cCb477425cA71bbf",
+  "pqTreasury": "0x8d3db3befaa9ed8b04f202c331c9cb53cf1156a1"
 };
