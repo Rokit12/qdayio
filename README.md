@@ -11,10 +11,10 @@ Built for **Aevum Builder Challenge #1** on the QDay Aevum testnet (chain `44005
 | **RPC** | `https://rpc-test.qday.info` |
 | **Explorer** | `https://explorer-test.qday.info` |
 | **Settlement token** | tUSD8 `0x456569838f1d43009A91ebA4263147Afd7233483` (6 decimals) |
-| **AllowanceVault** | `<FILL IN>` · [explorer](https://explorer-test.qday.info/address/<FILL_IN>) |
-| **ERC-8004 Identity Registry** | `<FILL IN>` |
-| **ERC-8004 Reputation Registry** | `<FILL IN>` |
-| **Demo agent** | ERC-8004 agent `#<FILL IN>` · wallet `<FILL IN>` |
+| **AllowanceVault** | [`0x79af8e1901452ad96ff8b7556ea5255b5aca170b`](https://explorer-test.qday.info/address/0x79af8e1901452ad96ff8b7556ea5255b5aca170b#code) ✅ verified |
+| **ERC-8004 Identity Registry** | [`0x8dc046c9270b83b8cdc907e50ddd03092e06be55`](https://explorer-test.qday.info/address/0x8dc046c9270b83b8cdc907e50ddd03092e06be55#code) ✅ verified |
+| **ERC-8004 Reputation Registry** | [`0x43cd77d0574fdfddd330af0df3cf71b68131380d`](https://explorer-test.qday.info/address/0x43cd77d0574fdfddd330af0df3cf71b68131380d#code) ✅ verified |
+| **Demo agent** | ERC-8004 agent `#1` · wallet [`0xE302307F91bB86E47AA4052b23e3b10Ba62ae201`](https://explorer-test.qday.info/address/0xE302307F91bB86E47AA4052b23e3b10Ba62ae201) · [registration tx](https://explorer-test.qday.info/tx/0x69a67bca9e0ec3316503a6d44c997f93b8a154ab151ffb18ab6ad3b5e068903f) |
 | **Live dashboard** | `<FILL IN>` |
 
 ---

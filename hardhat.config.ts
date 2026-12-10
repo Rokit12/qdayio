@@ -9,7 +9,9 @@ import { TASK_COMPILE_SOLIDITY_GET_SOLC_BUILD } from "hardhat/builtin-tasks/task
 if (process.env.USE_SOLCJS === "1") {
   subtask(TASK_COMPILE_SOLIDITY_GET_SOLC_BUILD, async (args: { solcVersion: string }) => {
     const compilerPath = require.resolve("solc/soljson.js");
-    return { compilerPath, isSolcJs: true, version: args.solcVersion, longVersion: args.solcVersion };
+    // Full build id (e.g. 0.8.24+commit.e11b9ed9) so explorer verification matches.
+    const longVersion = require("solc").version().split(".Emscripten")[0];
+    return { compilerPath, isSolcJs: true, version: args.solcVersion, longVersion };
   });
 }
 

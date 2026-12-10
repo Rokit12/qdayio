@@ -14,20 +14,23 @@ const PORT = Number(process.env.MERCHANT_PORT ?? 8402);
 const d = loadDeployment();
 const signer = wallet("MERCHANT_A_PRIVATE_KEY");
 
+// Optional: divide all prices (e.g. MERCHANT_PRICE_DIVISOR=100 for small testnet budgets).
+const DIV = BigInt(process.env.MERCHANT_PRICE_DIVISOR ?? 1);
+
 /** Priced resources (amounts in tUSD8 base units, 6 decimals). */
 const CATALOG = {
   "/api/market-report": {
-    price: 250_000n,
+    price: 250_000n / DIV,
     description: "Live QDAY market snapshot",
     body: () => ({ symbol: "QDAY", price: +(1 + Math.random() * 0.05).toFixed(4), volume24h: 1_284_331, source: "demo", at: new Date().toISOString() }),
   },
   "/api/weather-risk": {
-    price: 1_500_000n,
+    price: 1_500_000n / DIV,
     description: "Shipping-lane weather risk score",
     body: () => ({ lane: "HKG-LAX", riskScore: Math.round(Math.random() * 100), at: new Date().toISOString() }),
   },
   "/api/deep-research": {
-    price: 15_000_000n, // above typical agent caps on purpose
+    price: 15_000_000n / DIV, // above typical agent caps on purpose
     description: "Analyst-grade research report",
     body: () => ({ title: "Post-quantum payments outlook", pages: 42 }),
   },

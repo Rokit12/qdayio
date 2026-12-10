@@ -26,7 +26,7 @@ export const aevum = defineChain({
   name: "QDay Aevum Testnet",
   nativeCurrency: { name: "tQDAY", symbol: "tQDAY", decimals: 18 },
   rpcUrls: { default: { http: [process.env.AEVUM_RPC_URL ?? "https://rpc-test.qday.info"] } },
-  blockExplorers: { default: { name: "Aevum Explorer", url: "https://explorer-test.qday.info" } },
+  blockExplorers: { default: { name: "Aevum Explorer", url: process.env.AEVUM_EXPLORER_URL ?? "https://explorer-test.qday.info" } },
   testnet: true,
 });
 
