@@ -105,8 +105,21 @@ export function createPaywall({ deployment: d, signer, routes, invoiceTtlSeconds
     inv.status = "settling";
     try {
       const args = [getAddress(p.owner), payTo, inv.amount, p.invoiceId, BigInt(p.deadline), p.signature];
-      const { request, result: agent } = await publicClient.simulateContract({ account: signer.account, address: d.vault, abi, functionName: "payWithSig", args });
-      const hash = await serial(() => signer.writeContract(request));
+      // Retry once on a transient RPC error before a hash exists (never re-send a broadcast tx;
+      // contract reverts are not retried).
+      let agent, hash;
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const sim = await publicClient.simulateContract({ account: signer.account, address: d.vault, abi, functionName: "payWithSig", args });
+          agent = sim.result;
+          hash = await serial(() => signer.writeContract(sim.request));
+          break;
+        } catch (e) {
+          if (attempt >= 2 || explain(e).name !== "RpcError") throw e;
+          log(`   ↻ transient RPC error, retrying once: ${explain(e).message.split("\n")[0]}`);
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+      }
       const receipt = await confirm(hash);
       // Prove settlement from the receipt, not from our own bookkeeping.
       const paid = receipt.logs

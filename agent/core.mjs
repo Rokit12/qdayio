@@ -2,7 +2,7 @@
 // Every action goes through local pre-flight checks AND the vault contract.
 import { getAddress, isAddress, keccak256, parseAbiItem, parseUnits, toHex } from "viem";
 import {
-  addr, aevum, artifact, b64, confirm, explain, fmt, loadAgentId, loadDeployment,
+  addr, aevum, artifact, b64, confirm, explain, fmt, getLogsChunked, loadAgentId, loadDeployment,
   payIntentDomain, PAY_INTENT_TYPES, publicClient, txUrl, unb64, vaultAbi, wallet,
 } from "../scripts/lib.mjs";
 
@@ -27,13 +27,16 @@ export async function spendingStatus(ctx) {
     read("frozen", [owner]),
     read("balanceOf", [owner]),
   ]);
-  const grants = await publicClient.getLogs({
+  // Latest grant for this agent: search backwards from the newest block.
+  const grants = active ? await getLogsChunked({
     address: d.vault,
     event: parseAbiItem("event SessionGranted(address indexed owner, address indexed agent, uint256 perTxCap, uint256 dailyCap, uint64 expiry, address[] merchants)"),
     args: { owner, agent: agent.account.address },
     fromBlock: BigInt(d.deployBlock ?? 0),
-  });
-  const merchants = active && grants.length ? grants[grants.length - 1].args.merchants : [];
+    newestFirst: true,
+    stopWhen: (found) => found.length > 0,
+  }) : [];
+  const merchants = grants.length ? grants[0].args.merchants : [];
   return {
     agent: agent.account.address,
     erc8004AgentId: agentId?.toString() ?? null,

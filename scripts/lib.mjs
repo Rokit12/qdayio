@@ -156,3 +156,24 @@ export function loadAgentId() {
     return a.identityRegistry === d.identityRegistry ? BigInt(a.agentId) : null;
   } catch { return null; }
 }
+
+/**
+ * eth_getLogs in block chunks. Aevum's RPC caps a single request at 1,000 blocks.
+ * newestFirst + stopWhen lets callers find the latest matching event quickly.
+ */
+export async function getLogsChunked({ address, event, args, fromBlock = 0n, toBlock, step = 1000n, newestFirst = false, stopWhen, concurrency = 4 }) {
+  const latest = toBlock ?? (await publicClient.getBlockNumber());
+  const ranges = [];
+  for (let s = BigInt(fromBlock); s <= latest; s += step) ranges.push([s, s + step - 1n > latest ? latest : s + step - 1n]);
+  if (newestFirst) ranges.reverse();
+  const out = [];
+  for (let i = 0; i < ranges.length; i += concurrency) {
+    const batch = await Promise.all(ranges.slice(i, i + concurrency).map(([a, b]) =>
+      publicClient.getLogs({ address, event, args, fromBlock: a, toBlock: b })));
+    for (const logs of batch) {
+      out.push(...(newestFirst ? [...logs].reverse() : logs));
+    }
+    if (stopWhen && stopWhen(out)) break;
+  }
+  return newestFirst ? out : out.sort((x, y) => Number(x.blockNumber - y.blockNumber) || x.logIndex - y.logIndex);
+}

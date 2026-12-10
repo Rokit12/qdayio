@@ -339,20 +339,20 @@ $("reviewBtn").onclick = async () => {
   };
 };
 
+// Aevum's RPC caps eth_getLogs at 1,000 blocks per request: fetch in chunks.
+const LOG_STEP = 1000n;
 async function logs(event, args) {
   const from = BigInt(cfg.deployBlock || 0);
   const latest = await pub.getBlockNumber();
   const ev = parseAbiItem(event);
-  try { return await pub.getLogs({ address: VAULT, event: ev, args, fromBlock: from, toBlock: latest }); }
-  catch {
-    // Some RPCs cap the range; fall back to chunks.
-    const out = []; const step = 5000n;
-    for (let s = from; s <= latest; s += step) {
-      const e = s + step - 1n > latest ? latest : s + step - 1n;
-      out.push(...(await pub.getLogs({ address: VAULT, event: ev, args, fromBlock: s, toBlock: e })));
-    }
-    return out;
+  const ranges = [];
+  for (let s = from; s <= latest; s += LOG_STEP) ranges.push([s, s + LOG_STEP - 1n > latest ? latest : s + LOG_STEP - 1n]);
+  const out = [];
+  for (let i = 0; i < ranges.length; i += 6) {
+    const batch = await Promise.all(ranges.slice(i, i + 6).map(([a, b]) => pub.getLogs({ address: VAULT, event: ev, args, fromBlock: a, toBlock: b })));
+    batch.forEach((l) => out.push(...l));
   }
+  return out;
 }
 
 function renderSteps(st) {

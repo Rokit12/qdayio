@@ -10,7 +10,7 @@
 //
 // Usage: npm run notify
 import { parseAbiItem } from "viem";
-import { fmt, loadDeployment, publicClient, txUrl } from "../scripts/lib.mjs";
+import { fmt, getLogsChunked, loadDeployment, publicClient, txUrl } from "../scripts/lib.mjs";
 
 const d = loadDeployment();
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
@@ -81,7 +81,7 @@ async function tick() {
   const latest = await publicClient.getBlockNumber();
   if (latest < from) return;
   const batches = await Promise.all(Object.entries(EVENTS).map(async ([name, event]) =>
-    (await publicClient.getLogs({ address: d.vault, event, args: { owner: OWNER }, fromBlock: from, toBlock: latest })).map((l) => ({ name, l }))));
+    (await getLogsChunked({ address: d.vault, event, args: { owner: OWNER }, fromBlock: from, toBlock: latest })).map((l) => ({ name, l }))));
   const all = batches.flat().sort((x, y) => Number(x.l.blockNumber - y.l.blockNumber) || x.l.logIndex - y.l.logIndex);
   for (const { name, l } of all) {
     const [text, button] = await format(name, l);

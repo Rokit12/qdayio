@@ -17,6 +17,23 @@ Built for **Aevum Builder Challenge #1** on the QDay Aevum testnet (chain `44005
 | **Demo agent** | ERC-8004 agent `#1` · wallet [`0xE302307F91bB86E47AA4052b23e3b10Ba62ae201`](https://explorer-test.qday.info/address/0xE302307F91bB86E47AA4052b23e3b10Ba62ae201) · [registration tx](https://explorer-test.qday.info/tx/0x69a67bca9e0ec3316503a6d44c997f93b8a154ab151ffb18ab6ad3b5e068903f) |
 | **Live dashboard** | `<FILL IN>` |
 
+
+### On-chain proof (Aevum testnet)
+
+Demo amounts are scaled 100× down to fit the faucet's 1 tUSD8.
+
+| Action | Transaction |
+|---|---|
+| 🏦 Owner deposits 1 tUSD8 into the vault | [`0x8f30ccf6…`](https://explorer-test.qday.info/tx/0x8f30ccf67b17ca83e9cff81398dbeba6a544dfcedc0c77e2d5a593074862aa50) |
+| 🔑 Key granted to ERC-8004 agent #1 (≤0.10/payment, ≤0.25/day, 2 merchants, 48h) | [`0x6fab5181…`](https://explorer-test.qday.info/tx/0x6fab5181bb6aec1ac721617c37666896270a0546e69bfed6c5e3e8f788e31dbf) |
+| 💸 Autonomous payment within limits (0.045 tUSD8) | [`0xb03e5ff0…`](https://explorer-test.qday.info/tx/0xb03e5ff0859b42dbf742b76bd06262f2bc75b144e9b81c8cd6e2cdee5d5f54e5) |
+| 🙋 Over-cap invoice becomes an approval request (0.45 tUSD8) | [`0xa658f9ec…`](https://explorer-test.qday.info/tx/0xa658f9ec8dcf0692f27e1f28fac290a9b96fedb302531e32099adca61632f594) |
+| 🛡️ Prompt-injected payment to 0x…dEaD **reverted by the vault** (merchant not allowlisted) | [`0xe3ee20b9…`](https://explorer-test.qday.info/tx/0xe3ee20b90b44b3e1f0db2b49c5642d4b80ec87aed888ede32887f98d7016d1ee) |
+| ⚡ Gasless x402 payment settled by the merchant (agent paid 0 gas) | [`0xb849a53f…`](https://explorer-test.qday.info/tx/0xb849a53f5114ad435661bc1846c91b9bbb9ff3cf5eedfe03e41e90b3fae097d8) |
+| ⭐ Merchant rates agent #1 in the ERC-8004 Reputation Registry | [`0x781dd0b2…`](https://explorer-test.qday.info/tx/0x781dd0b248a2bab892fcd1744cf922d776431483e06784b2f3924a7e323ae2b2) |
+| ✅ Owner approves the 0.45 tUSD8 request | [`0x69ee82fc…`](https://explorer-test.qday.info/tx/0x69ee82fcf3c3b736e45c89a444300f7f262c8a70ee00e4baae2c269eeb141fde) |
+| ⛔ Owner freezes every agent | [`0xe9770ec1…`](https://explorer-test.qday.info/tx/0xe9770ec1fd68d4de5c5e26b47d7531e0317adecfef47310902a2cd76437c0c8e) |
+
 ---
 
 ## Why
@@ -278,6 +295,7 @@ EIP-712: `PayIntent(address owner,address merchant,uint256 amount,bytes32 invoic
 ## Known constraints
 - QDay's native smart-account and paymaster addresses and its SDK weren't published at build time, so session keys live in the vault contract.
 - OpenZeppelin is pinned to 5.0.2 with the `paris` EVM target (newer OpenZeppelin uses the Cancun-only `mcopy`).
+- Aevum's RPC caps `eth_getLogs` at 1,000 blocks; all history reads are chunked (`getLogsChunked`).
 - If canonical ERC-8004 registries aren't on Aevum, ours follow the spec's Identity and Reputation interfaces; the Validation Registry (still in revision upstream) is not included.
 - The invoice agent's inbox is a JSON file standing in for email or an accounts-payable feed.
 
