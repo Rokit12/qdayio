@@ -19,6 +19,32 @@ Built for **Aevum Builder Challenge #1** on the QDay Aevum testnet (chain `44005
 | **Demo video** | **[youtu.be/_crRl6H7aco](https://youtu.be/_crRl6H7aco)** (3:31, live Aevum testnet footage) |
 | **Live dashboard** | **[rokit12.github.io/qdayio](https://rokit12.github.io/qdayio/)** (reads the live testnet; connect MetaMask as owner to act) |
 
+## 📑 Table of contents
+
+1. [On-chain proof (Aevum testnet)](#on-chain-proof-aevum-testnet)
+2. [Why](#why)
+3. [What's inside](#whats-inside)
+4. [Architecture](#architecture)
+   - [x402 gasless payment](#x402-gasless-payment)
+   - [Payment decision flow](#payment-decision-flow)
+5. [Quick start](#quick-start)
+   - [Docker (judges)](#docker-judges)
+   - [Rehearse offline](#rehearse-offline)
+6. [Quantum-safe treasury](#quantum-safe-treasury)
+7. [Using it from any AI assistant (MCP)](#using-it-from-any-ai-assistant-mcp)
+8. [Accepting agent payments (merchant middleware)](#accepting-agent-payments-merchant-middleware)
+9. [Platform integration](#platform-integration)
+   - [Contract API](#contract-api)
+   - [x402 wire format](#x402-wire-format)
+10. [Security](#security)
+11. [Known constraints](#known-constraints)
+12. [Roadmap](#roadmap)
+13. [Business model](#business-model)
+14. [Tech stack](#tech-stack)
+15. [License](#license)
+
+**More docs:** [Post-quantum design](docs/POST_QUANTUM.md) · [Threat model](docs/SECURITY.md) · [Static analysis](docs/SLITHER.md) · [Demo script](docs/DEMO_SCRIPT.md)
+
 
 ### On-chain proof (Aevum testnet)
 
