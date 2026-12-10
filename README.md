@@ -1,0 +1,302 @@
+# 🔐 Allowance Vault: spending controls for AI agents on QDay Aevum
+
+> Let AI agents pay invoices and x402 paywalls in **tUSD8** without handing them your wallet.
+> Every limit is enforced **on-chain**, so a buggy, compromised or prompt-injected agent cannot overspend.
+
+Built for **Aevum Builder Challenge #1** on the QDay Aevum testnet (chain `44005`).
+
+| | |
+|---|---|
+| **Network** | QDay Aevum testnet · chain ID `44005` (`0xABE5`) |
+| **RPC** | `https://rpc-test.qday.info` |
+| **Explorer** | `https://explorer-test.qday.info` |
+| **Settlement token** | tUSD8 `0x456569838f1d43009A91ebA4263147Afd7233483` (6 decimals) |
+| **AllowanceVault** | `<FILL IN>` · [explorer](https://explorer-test.qday.info/address/<FILL_IN>) |
+| **ERC-8004 Identity Registry** | `<FILL IN>` |
+| **ERC-8004 Reputation Registry** | `<FILL IN>` |
+| **Demo agent** | ERC-8004 agent `#<FILL IN>` · wallet `<FILL IN>` |
+| **Live dashboard** | `<FILL IN>` |
+
+---
+
+## Why
+
+AI agents are starting to buy things: API credits, hosting, data feeds. Today you either hand an agent a funded key (one prompt injection and it's drained) or you approve every payment by hand (and lose the point of an agent).
+
+**Allowance Vault gives agents a spending key with hard limits, enforced by a contract.** The agent holds a capability, not funds.
+
+## What's inside
+
+| Layer | What it does |
+|---|---|
+| **AllowanceVault.sol** | Session keys with a per-payment cap, rolling 24h cap, merchant allowlist and expiry. An approval queue for over-cap payments. Instant revoke, emergency freeze, invoice replay protection |
+| **Gasless payments (EIP-712)** | The agent signs a `PayIntent`; anyone (usually the merchant) relays `payWithSig`. The agent needs **zero gas** |
+| **x402 paywall** | HTTP 402 → agent signs → merchant settles on Aevum → data. Shipped as a drop-in **Express/Node middleware** |
+| **ERC-8004 identity & reputation** | Agents register on-chain. Sessions are **bound to the identity**: if the agent rotates its wallet or the identity changes hands, the key dies. Merchants post on-chain **payment reputation** after each x402 sale |
+| **LLM procurement agent** | Claude or OpenAI with tool calling reads a messy inbox (invoices, spam, a CEO-fraud injection) and pays the right things |
+| **MCP server** | Any MCP assistant (Claude Desktop, Claude Code, Cursor…) can spend safely through the vault |
+| **Owner dashboard** | One static page: onboarding checklist, deposits, permission review, approvals, revoke, freeze, identity and reputation, on-chain activity |
+| **Telegram alerts** | Approval requests, payments, low budget, freezes. The bot holds no keys |
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Owner["👤 Owner"]
+    D[Dashboard<br/>web/index.html]
+    TG[Telegram alerts]
+  end
+  subgraph Agents["🤖 Agents (session key only)"]
+    LLM[LLM agent<br/>Claude / OpenAI]
+    MCP[MCP server<br/>any assistant]
+    CLI[Invoice agent<br/>x402 client]
+  end
+  subgraph Aevum["⛓️ QDay Aevum testnet · 44005"]
+    V[AllowanceVault]
+    T[tUSD8]
+    ID[ERC-8004<br/>IdentityRegistry]
+    REP[ERC-8004<br/>ReputationRegistry]
+  end
+  subgraph Merchant["🏪 Merchant API"]
+    MW[x402 middleware]
+  end
+  D -- deposit / grant / approve / revoke / freeze --> V
+  LLM & MCP & CLI -- "core.mjs: pre-flight checks" --> V
+  LLM & MCP & CLI -- "GET → 402 → signed X-PAYMENT" --> MW
+  MW -- "payWithSig (merchant pays gas)" --> V
+  MW -- giveFeedback --> REP
+  V -- "agentWallet check" --> ID
+  V <--> T
+  V -. events .-> D & TG
+```
+
+### x402 gasless payment
+
+```mermaid
+sequenceDiagram
+  participant A as 🤖 Agent (0 gas)
+  participant M as 🏪 Merchant (x402 middleware)
+  participant V as AllowanceVault
+  participant R as ERC-8004 Reputation
+  A->>M: GET /api/market-report
+  M-->>A: 402 {price, payTo, vault, invoiceId, expiresAt}
+  A->>V: read caps / allowlist / budget (policy)
+  A->>A: sign EIP-712 PayIntent
+  A->>M: GET + X-PAYMENT (intent, signature, agentId)
+  M->>V: payWithSig()  → PaymentExecuted
+  M-->>A: 200 data + X-PAYMENT-RESPONSE {txHash}
+  M->>R: giveFeedback(agentId, 100, "payment", "x402")
+```
+
+### Payment decision flow
+
+```mermaid
+flowchart TD
+  I[Invoice / 402] --> A{Already paid?}
+  A -- yes --> SKIP[Skip]
+  A -- no --> B{Merchant allowlisted?}
+  B -- no --> BLOCK[Refuse]
+  B -- yes --> C{≤ per-payment cap?}
+  C -- no --> REQ[Approval request → owner]
+  C -- yes --> E{≤ today's budget?}
+  E -- no --> DEFER[Defer]
+  E -- yes --> PAY[Pay]
+```
+
+The agent runs these checks first so it fails gracefully; **the contract re-checks everything** so it fails safely.
+
+---
+
+## Quick start
+
+### Prerequisites
+- Node.js 18+ (tested on 22), a wallet with **tQDAY** ([faucet](https://faucet.qday.info/en): 5/day) and **tUSD8**, and MetaMask
+
+### 1. Install and configure
+```bash
+npm install
+cp .env.example .env
+npm run keys          # prints AGENT_PRIVATE_KEY, MERCHANT_A_PRIVATE_KEY, MERCHANT_B → paste into .env
+```
+Fund the **owner**, **agent** and **merchant A** addresses with tQDAY.
+
+| Variable | Required | Description |
+|---|---|---|
+| `OWNER_PRIVATE_KEY` | yes | Deploys, deposits, grants and approves |
+| `AGENT_PRIVATE_KEY` | yes | The agent's session key |
+| `MERCHANT_A_PRIVATE_KEY` | yes | Runs the x402 server and relays payments |
+| `MERCHANT_B` | yes | A second allowlisted payee |
+| `AEVUM_RPC_URL`, `TUSD8_ADDRESS` | no | Defaults to the Aevum testnet values above |
+| `IDENTITY_REGISTRY`, `REPUTATION_REGISTRY` | no | Reuse existing ERC-8004 registries |
+| `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` (+`LLM_PROVIDER`, `LLM_MODEL`) | LLM agent | Model provider |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | alerts | Dry-run (console) if unset |
+| `MERCHANT_URL`, `MERCHANT_PORT`, `DASHBOARD_URL`, `VAULT_OWNER`, `AGENT_ID` | no | See `.env.example` |
+
+### 2. Test, deploy, verify
+```bash
+npm test                 # 41 tests
+npm run deploy           # registries (or reuses canonical ERC-8004) + vault → deployments/aevum.json
+# then run the verify commands it prints
+```
+
+### 3. Register the agent and grant it a key
+```bash
+npm run register-agent           # ERC-8004 identity for the agent (idempotent)
+npm run setup -- 50 10 25 48     # deposit 50 · ≤10/payment · ≤25/day · 48h · bound to the identity
+```
+
+### 4. Run the agents
+```bash
+npm run agent                # rule-based invoice agent
+npm run agent:naive          # obeys injected invoice text; the vault blocks it
+
+npm run merchant             # terminal 2: x402 API on :8402
+npm run x402                 # gasless x402 purchases + ERC-8004 reputation
+
+npm run llm-agent            # LLM reads agent/inbox.json and pays what's legitimate
+npm run llm-agent:gullible   # LLM told to obey emails, local checks off: the contract stops the 400 tUSD8 wire
+```
+
+### 5. Owner tools
+```bash
+npm run dashboard            # http://localhost:5173 (connect MetaMask as owner)
+npm run notify               # Telegram alerts (console dry-run without a token)
+```
+
+### Docker (judges)
+```bash
+docker compose run --rm test                     # 41 tests, no keys needed
+docker compose run --rm cli npm run deploy       # with .env filled in
+docker compose up -d merchant dashboard notify
+docker compose run --rm cli npm run x402
+```
+
+### Rehearse offline
+```bash
+npm run local:node            # local chain pretending to be 44005
+# with AEVUM_RPC_URL=http://127.0.0.1:8545 and Hardhat's default keys in .env:
+npm run local:mock            # 6-decimal mock token → set TUSD8_ADDRESS
+npm run deploy && npm run register-agent && npm run setup && npm run agent
+```
+
+---
+
+## Using it from any AI assistant (MCP)
+
+Add to Claude Desktop's `claude_desktop_config.json` (or any MCP client):
+
+```json
+{
+  "mcpServers": {
+    "allowance-vault": {
+      "command": "node",
+      "args": ["/absolute/path/to/aevum-allowance-vault/mcp/server.mjs"]
+    }
+  }
+}
+```
+
+| Tool | Description |
+|---|---|
+| `get_spending_status` *(read-only)* | Caps, today's budget, expiry, freeze state, allowlisted merchants |
+| `pay_invoice` | Pays within limits, escalates over-cap to the owner, defers over budget, refuses non-allowlisted merchants |
+| `fetch_paid_resource` | GETs a URL; pays an x402 paywall gaslessly if the price fits the limits and `max_price` |
+| `get_agent_reputation` *(read-only)* | The agent's ERC-8004 payment score |
+
+The server reads `.env` from the repo root and logs only to stderr. Then just ask: *"What's my agent budget today?"* or *"Buy the market report at http://localhost:8402/api/market-report, max 1 tUSD8."*
+
+## Accepting agent payments (merchant middleware)
+
+```js
+import express from "express";
+import { createPaywall } from "./merchant/x402-middleware.mjs";
+
+const app = express();
+app.use(createPaywall({
+  deployment,                 // deployments/aevum.json
+  signer,                     // viem wallet client: receives tUSD8, relays, pays gas
+  routes: { "/api/report": { price: 250_000n, description: "Daily report" } },  // 0.25 tUSD8
+}));
+app.get("/api/report", (req, res) => res.json({ report: "…", paidTx: req.x402.txHash }));
+```
+
+The middleware issues single-use invoices, verifies amount and payee, relays `payWithSig`, confirms the `PaymentExecuted` event **in the receipt**, posts ERC-8004 feedback, and sets `X-PAYMENT-RESPONSE`. It works with Express or plain `node:http`.
+
+---
+
+## Platform integration
+
+| QDay / Aevum piece | How it's used |
+|---|---|
+| **Aevum testnet (EVM, 44005)** | Vault and ERC-8004 registries deployed and verified; all state on-chain |
+| **tUSD8** | The only settlement asset; 6-decimal math throughout |
+| **x402 (agent payments)** | HTTP 402 with the `allowance-vault-eip712` scheme; gasless for agents |
+| **ERC-8004** | Identity Registry (ERC-721, `register`, `getAgentWallet`, EIP-712 `setAgentWallet`) and Reputation Registry (`giveFeedback`, `getSummary`, `revokeFeedback`…). Deploy uses canonical registries if present on 44005, otherwise deploys spec-following ones |
+| **Session keys & spending limits** | Contract-level sessions, bound to ERC-8004 identities |
+| **Explorer (Blockscout)** | Source verification; every CLI, dashboard and Telegram action links to its tx |
+
+### Contract API
+
+```solidity
+// Owner
+deposit(uint256) · withdraw(uint256) · setFrozen(bool)
+grantSession(address agent, uint128 perTxCap, uint128 dailyCap, uint64 expiry, address[] merchants)
+grantSessionToAgent(uint256 erc8004AgentId, uint128 perTxCap, uint128 dailyCap, uint64 expiry, address[] merchants)
+revokeSession(address agent) · approveRequest(uint256) · rejectRequest(uint256)
+
+// Agent
+pay(address owner, address merchant, uint256 amount, bytes32 invoiceId)
+requestPayment(address owner, address merchant, uint256 amount, bytes32 invoiceId) · cancelRequest(uint256)
+
+// Anyone, with the agent's EIP-712 signature
+payWithSig(address owner, address merchant, uint256 amount, bytes32 invoiceId, uint256 deadline, bytes signature)
+
+// Views
+remainingToday · isMerchantAllowed · sessions · sessionAgentId · invoicePaid · requestOpen · requests · domainSeparator
+```
+
+EIP-712: `PayIntent(address owner,address merchant,uint256 amount,bytes32 invoiceId,uint256 deadline)`, domain `{name: "AllowanceVault", version: "1", chainId: 44005, verifyingContract: vault}`.
+
+**Events:** `Deposited`, `Withdrawn`, `SessionGranted`, `SessionBoundToAgent`, `SessionRevoked`, `FrozenSet`, `PaymentExecuted` (`requestId = 2²⁵⁶-1` means autonomous), `PaymentRelayed`, `PaymentRequested`, `PaymentRequestResolved`.
+
+### x402 wire format
+402 body: `{x402Version: 1, accepts: [{scheme: "allowance-vault-eip712", network: "qday-aevum-testnet", chainId: 44005, asset, maxAmountRequired, payTo, vault, invoiceId, expiresAt, resource, description, extra: {erc8004: {...}}}]}`
+`X-PAYMENT` = base64 JSON `{owner, merchant, amount, invoiceId, deadline, signature, agentId}`
+`X-PAYMENT-RESPONSE` = base64 JSON `{success, txHash, explorer, block, agent, owner, amount, invoiceId}`
+
+---
+
+## Security
+
+- Full threat model (19 threats): [docs/SECURITY.md](docs/SECURITY.md)
+- Static analysis: [docs/SLITHER.md](docs/SLITHER.md). **0 medium/high**; CI fails on any medium or high finding
+- **41 tests**: caps, window reset, allowlist, expiry, replay, revoke and allowlist wipe, freeze, cross-owner isolation, the approval queue, signed payments (relay, replay, expiry, tampering, forged signers, domain separation), identity-bound sessions (transfer, unset, wallet rotation), reputation (averaging, tags, revocation, self-feedback, exact event decoding)
+- **Prompt-injection demo is real:** `llm-agent:gullible` turns off the agent's own checks; the contract alone stops the wire
+
+## Known constraints
+- QDay's native smart-account and paymaster addresses and its SDK weren't published at build time, so session keys live in the vault contract.
+- OpenZeppelin is pinned to 5.0.2 with the `paris` EVM target (newer OpenZeppelin uses the Cancun-only `mcopy`).
+- If canonical ERC-8004 registries aren't on Aevum, ours follow the spec's Identity and Reputation interfaces; the Validation Registry (still in revision upstream) is not included.
+- The invoice agent's inbox is a JSON file standing in for email or an accounts-payable feed.
+
+## Roadmap
+1. **QDay smart accounts and the stablecoin paymaster:** move the session logic into an ERC-4337 module once the addresses are published.
+2. **QDay's official x402 facilitator** and mapping onto the standard `exact` scheme.
+3. **Reputation-aware policies:** merchants require a minimum ERC-8004 score; owners auto-allowlist highly rated merchants.
+4. **Validation Registry** hooks for high-value purchases.
+5. Category budgets, subscriptions, a multi-approver owner.
+6. **Mainnet (Q1 2027):** audit, then launch as hosted "agent wallets" for teams.
+
+## Business model
+"Corporate cards for AI agents":
+- Free on testnet and at low volume
+- 0.1–0.3% on agent-settled volume, or a team SaaS tier (policy templates, multi-approver, exports, alerts)
+- **Distribution on two sides:** the MCP server and SDK for agent builders, and the x402 middleware for API sellers. Every merchant that accepts it brings agents, and the reverse
+
+## Tech stack
+Solidity 0.8.24 · OpenZeppelin 5.0.2 · ERC-8004 · EIP-712 · x402 · MCP · Hardhat · viem · Node.js · Claude/OpenAI tool calling · vanilla HTML/JS · Telegram Bot API · Slither · Docker · GitHub Actions
+
+## License
+MIT

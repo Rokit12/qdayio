@@ -1,0 +1,48 @@
+{
+  "name": "aevum-allowance-vault",
+  "version": "1.0.0",
+  "description": "Scoped, revocable stablecoin spending keys for autonomous payment agents on QDay Aevum testnet",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "keys": "node scripts/keys.mjs",
+    "deploy": "node scripts/deploy.mjs",
+    "verify": "hardhat verify --network aevum",
+    "setup": "node scripts/setup-demo.mjs",
+    "agent": "node agent/agent.mjs",
+    "agent:naive": "node agent/agent.mjs --naive",
+    "dashboard": "serve web -l 5173",
+    "local:node": "LOCAL_AEVUM=1 hardhat node",
+    "local:mock": "node scripts/local-mock-token.mjs",
+    "merchant": "node merchant/server.mjs",
+    "x402": "node agent/x402-client.mjs",
+    "register-agent": "node scripts/register-agent.mjs",
+    "llm-agent": "node agent/llm-agent.mjs",
+    "llm-agent:gullible": "node agent/llm-agent.mjs --gullible",
+    "mcp": "node mcp/server.mjs",
+    "notify": "node notifier/telegram.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox-viem": "^3.0.0",
+    "@openzeppelin/contracts": "^5.0.2",
+    "@types/node": "^26.6.11",
+    "dotenv": "^18.0.10",
+    "hardhat": "^2.30.0",
+    "serve": "^14.2.8",
+    "solc": "^0.8.24",
+    "ts-node": "^10.9.2",
+    "typescript": "~5.6",
+    "viem": "^2.58.10"
+  },
+  "type": "commonjs",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^3.25.76"
+  }
+}

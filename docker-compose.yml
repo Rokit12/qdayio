@@ -1,0 +1,40 @@
+# Usage:
+#   docker compose run --rm test                 # 31 contract tests
+#   docker compose run --rm cli npm run deploy   # deploy to Aevum (needs .env)
+#   docker compose run --rm cli npm run setup
+#   docker compose up merchant dashboard         # x402 merchant :8402, dashboard :5173
+#   docker compose run --rm cli npm run agent    # invoice agent
+#   docker compose run --rm cli npm run x402     # x402 agent (talks to the merchant service)
+#   docker compose run --rm cli npm run llm-agent
+#   docker compose up -d notify                  # Telegram alerts
+x-app: &app
+  build: .
+  image: aevum-allowance-vault
+  env_file: .env
+  volumes:
+    - ./deployments:/app/deployments
+    - ./web:/app/web
+services:
+  test:
+    <<: *app
+    env_file: []
+    volumes: []
+    command: ["npx", "hardhat", "test"]
+  cli:
+    <<: *app
+    environment:
+      MERCHANT_URL: http://merchant:8402
+    command: ["npm", "run"]
+  merchant:
+    <<: *app
+    command: ["npm", "run", "merchant"]
+    ports: ["8402:8402"]
+    restart: unless-stopped
+  notify:
+    <<: *app
+    command: ["npm", "run", "notify"]
+    restart: unless-stopped
+  dashboard:
+    <<: *app
+    command: ["npm", "run", "dashboard"]
+    ports: ["5173:5173"]

@@ -1,0 +1,26 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx hardhat compile
+      - run: npx hardhat test
+      - name: Syntax-check scripts
+        run: for f in scripts/*.mjs agent/*.mjs merchant/*.mjs mcp/*.mjs notifier/*.mjs; do node --check "$f"; done
+  slither:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npx hardhat compile
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install slither-analyzer
+      - name: Slither (fail on medium/high)
+        run: slither . --hardhat-ignore-compile --filter-paths "node_modules|contracts/test" --exclude-dependencies --fail-medium

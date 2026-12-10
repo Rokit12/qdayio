@@ -1,0 +1,8 @@
+node_modules
+.env
+artifacts
+cache
+typechain-types
+coverage
+agent/activity.jsonl
+web/config.js
