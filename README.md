@@ -43,7 +43,7 @@ Built for **Aevum Builder Challenge #1** on the QDay Aevum testnet (chain `44005
 14. [Tech stack](#tech-stack)
 15. [License](#license)
 
-**More docs:** [Post-quantum design](docs/POST_QUANTUM.md) · [Threat model](docs/SECURITY.md) · [Static analysis](docs/SLITHER.md) · [Demo script](docs/DEMO_SCRIPT.md)
+**More docs:** [Post-quantum design](docs/POST_QUANTUM.md) · [Threat model](docs/SECURITY.md) · [Static analysis](docs/SLITHER.md)
 
 
 ### On-chain proof (Aevum testnet)
