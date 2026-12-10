@@ -18,7 +18,7 @@ import { privateKeyToAccount } from "viem/accounts";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(__dirname, "..");
 // Load .env from the repo root regardless of the working directory (MCP clients
-// such as Claude Desktop launch servers from elsewhere). Existing env vars win.
+// launch servers from another working directory). Existing env vars win.
 dotenv.config({ path: path.join(ROOT, ".env"), quiet: true });
 
 export const aevum = defineChain({

@@ -81,8 +81,8 @@ AI agents are starting to buy things: API credits, hosting, data feeds. Today yo
 | **Gasless payments (EIP-712)** | The agent signs a `PayIntent`; anyone (usually the merchant) relays `payWithSig`. The agent needs **zero gas** |
 | **x402 paywall** | HTTP 402 → agent signs → merchant settles on Aevum → data. Shipped as a drop-in **Express/Node middleware** |
 | **ERC-8004 identity & reputation** | Agents register on-chain. Sessions are **bound to the identity**: if the agent rotates its wallet or the identity changes hands, the key dies. Merchants post on-chain **payment reputation** after each x402 sale |
-| **LLM procurement agent** | Claude or OpenAI with tool calling reads a messy inbox (invoices, spam, a CEO-fraud injection) and pays the right things |
-| **MCP server** | Any MCP assistant (Claude Desktop, Claude Code, Cursor…) can spend safely through the vault |
+| **LLM procurement agent** | Any OpenAI-compatible LLM with tool calling reads a messy inbox (invoices, spam, a CEO-fraud injection) and pays the right things |
+| **MCP server** | Any MCP-capable AI assistant (desktop apps, IDE assistants, agent frameworks) can spend safely through the vault |
 | **Owner dashboard** | One static page: onboarding checklist, deposits, permission review, approvals, revoke, freeze, identity and reputation, on-chain activity |
 | **Telegram alerts** | Approval requests, payments, low budget, freezes. The bot holds no keys |
 
@@ -97,7 +97,7 @@ flowchart LR
     TG[Telegram alerts]
   end
   subgraph Agents["🤖 Agents (session key only)"]
-    LLM[LLM agent<br/>Claude / OpenAI]
+    LLM[LLM agent<br/>tool calling]
     MCP[MCP server<br/>any assistant]
     CLI[Invoice agent<br/>x402 client]
   end
@@ -178,7 +178,7 @@ Fund the **owner**, **agent** and **merchant A** addresses with tQDAY.
 | `MERCHANT_B` | yes | A second allowlisted payee |
 | `AEVUM_RPC_URL`, `TUSD8_ADDRESS` | no | Defaults to the Aevum testnet values above |
 | `IDENTITY_REGISTRY`, `REPUTATION_REGISTRY` | no | Reuse existing ERC-8004 registries |
-| `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` (+`LLM_PROVIDER`, `LLM_MODEL`) | LLM agent | Model provider |
+| `LLM_API_KEY` (+`LLM_BASE_URL`, `LLM_MODEL`) | LLM agent | Any OpenAI-compatible chat API |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | alerts | Dry-run (console) if unset |
 | `MERCHANT_URL`, `MERCHANT_PORT`, `DASHBOARD_URL`, `VAULT_OWNER`, `AGENT_ID` | no | See `.env.example` |
 
@@ -245,7 +245,7 @@ Design, costs (~0.5M gas ≈ 0.0005 tQDAY per action) and live proof: [docs/POST
 
 ## Using it from any AI assistant (MCP)
 
-Add to Claude Desktop's `claude_desktop_config.json` (or any MCP client):
+Add to your MCP client's server configuration:
 
 ```json
 {
@@ -357,7 +357,7 @@ EIP-712: `PayIntent(address owner,address merchant,uint256 amount,bytes32 invoic
 - **Distribution on two sides:** the MCP server and SDK for agent builders, and the x402 middleware for API sellers. Every merchant that accepts it brings agents, and the reverse
 
 ## Tech stack
-Solidity 0.8.24 · OpenZeppelin 5.0.2 · Lamport hash-based signatures · ERC-8004 · EIP-712 · x402 · MCP · Hardhat · viem · Node.js · Claude/OpenAI tool calling · vanilla HTML/JS · Telegram Bot API · Slither · Docker · GitHub Actions
+Solidity 0.8.24 · OpenZeppelin 5.0.2 · Lamport hash-based signatures · ERC-8004 · EIP-712 · x402 · MCP · Hardhat · viem · Node.js · LLM tool calling · vanilla HTML/JS · Telegram Bot API · Slither · Docker · GitHub Actions
 
 ## License
 MIT

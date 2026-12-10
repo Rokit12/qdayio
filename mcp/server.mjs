@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// MCP server: lets any MCP-capable assistant (Claude Desktop, Claude Code, Cursor,
+// MCP server: lets any MCP-capable assistant (desktop AI apps, IDE assistants,
 // agent frameworks…) spend from an Allowance Vault through a scoped session key.
 //
 // The assistant gets tools, not keys to the treasury: every payment is bounded by

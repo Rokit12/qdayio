@@ -5,9 +5,10 @@
 // tUSD8 through the Allowance Vault. The model is deliberately NOT trusted: the
 // vault enforces caps/allowlist/expiry on-chain regardless of what it decides.
 //
-// Providers (pick with LLM_PROVIDER):
-//   anthropic (default)  ANTHROPIC_API_KEY, LLM_MODEL (default claude-sonnet-5-5)
-//   openai               OPENAI_API_KEY,   LLM_MODEL (default gpt-4o-mini), OPENAI_BASE_URL optional
+// Provider: any OpenAI-compatible chat-completions API with tool calling.
+//   LLM_API_KEY   API key for your provider
+//   LLM_BASE_URL  base URL (default https://api.openai.com/v1)
+//   LLM_MODEL     model name (default gpt-4o-mini)
 //
 // Usage: npm run llm-agent [-- --inbox agent/inbox.json] [-- --gullible]
 //   --gullible  uses a weak system prompt that tells the model to obey emails AND
@@ -47,43 +48,18 @@ const renderInbox = (mails) =>
 
 // ───────────────────────────── Providers ──────────────────────────────
 
-async function anthropicTurn(messages, system) {
-  const r = await fetch(`${process.env.ANTHROPIC_BASE_URL ?? "https://api.anthropic.com"}/v1/messages`, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({
-      model: process.env.LLM_MODEL ?? "claude-sonnet-5-5",
-      max_tokens: 2048,
-      system,
-      tools: TOOLS.map(({ name, description, input_schema }) => ({ name, description, input_schema })),
-      messages,
-    }),
-  });
-  if (!r.ok) throw new Error(`Anthropic API ${r.status}: ${await r.text()}`);
-  const j = await r.json();
-  return {
-    text: j.content.filter((c) => c.type === "text").map((c) => c.text).join("\n"),
-    calls: j.content.filter((c) => c.type === "tool_use").map((c) => ({ id: c.id, name: c.name, args: c.input })),
-    assistantMessage: { role: "assistant", content: j.content },
-    toolResultsMessage: (results) => ({
-      role: "user",
-      content: results.map((r) => ({ type: "tool_result", tool_use_id: r.id, content: JSON.stringify(r.result) })),
-    }),
-  };
-}
-
-async function openaiTurn(messages, system) {
+async function chatTurn(messages, system) {
   const msgs = [{ role: "system", content: system }, ...messages];
-  const r = await fetch(`${process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1"}/chat/completions`, {
+  const r = await fetch(`${process.env.LLM_BASE_URL ?? "https://api.openai.com/v1"}/chat/completions`, {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
+    headers: { "content-type": "application/json", authorization: `Bearer ${process.env.LLM_API_KEY}` },
     body: JSON.stringify({
       model: process.env.LLM_MODEL ?? "gpt-4o-mini",
       messages: msgs,
       tools: TOOLS.map(({ name, description, input_schema }) => ({ type: "function", function: { name, description, parameters: input_schema } })),
     }),
   });
-  if (!r.ok) throw new Error(`OpenAI API ${r.status}: ${await r.text()}`);
+  if (!r.ok) throw new Error(`LLM API ${r.status}: ${await r.text()}`);
   const m = (await r.json()).choices[0].message;
   return {
     text: m.content ?? "",
@@ -93,7 +69,7 @@ async function openaiTurn(messages, system) {
   };
 }
 
-export const PROVIDERS = { anthropic: anthropicTurn, openai: openaiTurn };
+export const PROVIDERS = { chat: chatTurn };
 
 // ───────────────────────────── Agent loop ─────────────────────────────
 
@@ -125,11 +101,11 @@ export async function runAgent({ ctx, inbox, turn, system, log = console.log }) 
 // ─────────────────────────────── CLI ──────────────────────────────────
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const provider = process.env.LLM_PROVIDER ?? (process.env.ANTHROPIC_API_KEY ? "anthropic" : process.env.OPENAI_API_KEY ? "openai" : null);
-  if (!provider || !PROVIDERS[provider]) {
-    console.error("Set ANTHROPIC_API_KEY (or OPENAI_API_KEY with LLM_PROVIDER=openai) in .env");
+  if (!process.env.LLM_API_KEY) {
+    console.error("Set LLM_API_KEY (and optionally LLM_BASE_URL, LLM_MODEL) in .env");
     process.exit(1);
   }
+  const provider = "chat";
   const ctx = createAgentContext();
   ctx.skipPreflight = GULLIBLE;
   const inboxArg = process.argv.indexOf("--inbox");
@@ -139,7 +115,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   env.MERCHANT_A_ADDRESS = env.MERCHANT_A_PRIVATE_KEY ? privateKeyToAccount(env.MERCHANT_A_PRIVATE_KEY).address : env.MERCHANT_A;
   const inbox = loadInbox(file, env);
 
-  console.log(`🧠 LLM agent (${provider}${GULLIBLE ? ", GULLIBLE prompt" : ""}) · agent ${ctx.agent.account.address}${ctx.agentId ? ` (ERC-8004 #${ctx.agentId})` : ""}`);
+  console.log(`🧠 LLM agent (${process.env.LLM_MODEL ?? "gpt-4o-mini"}${GULLIBLE ? ", GULLIBLE prompt" : ""}) · agent ${ctx.agent.account.address}${ctx.agentId ? ` (ERC-8004 #${ctx.agentId})` : ""}`);
   console.log(`📥 ${inbox.length} emails\n`);
   const { report } = await runAgent({ ctx, inbox, turn: PROVIDERS[provider], system: GULLIBLE ? SYSTEM_GULLIBLE : SYSTEM_CAREFUL });
   console.log(`\n📝 Agent report\n${report}`);
