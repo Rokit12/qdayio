@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Allowance Vault · Aevum</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --ink: #14171c; --muted: #5f6773; --line: #e3e6eb;
+    --accent: #3d5afe; --ok: #128a52; --warn: #b26a00; --bad: #c62828; --chip: #eef1f6;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1115; --card: #171a21; --ink: #e8eaee; --muted: #9aa3af; --line: #272c36; --chip: #222733; --accent: #7c8cff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.45; }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
+  header h1 { font-size: 17px; margin: 0; flex: 1; min-width: 180px; }
+  .chip { background: var(--chip); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+  .chip.ok { color: var(--ok); } .chip.bad { color: var(--bad); }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .card.wide { grid-column: 1 / -1; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 12px; }
+  .big { font-size: 28px; font-weight: 650; }
+  .muted { color: var(--muted); font-size: 13px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input, textarea { width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
+  textarea { min-height: 64px; font-family: ui-monospace, monospace; font-size: 13px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row > * { flex: 1; }
+  button { padding: 9px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); font: inherit; font-weight: 550; cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: transparent; }
+  button.danger { background: var(--bad); color: #fff; border-color: transparent; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 550; font-size: 12.5px; }
+  .mono { font-family: ui-monospace, monospace; font-size: 12.5px; }
+  a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+  .bar { height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .bar > div { height: 100%; background: var(--accent); }
+  .review { border: 1px dashed var(--accent); border-radius: 10px; padding: 12px; margin-top: 12px; display: none; }
+  .review.show { display: block; }
+  .frozen-banner { display: none; background: var(--bad); color: #fff; padding: 10px 20px; font-weight: 600; text-align: center; }
+  .frozen-banner.show { display: block; }
+  #toasts { position: fixed; bottom: 16px; right: 16px; display: grid; gap: 8px; z-index: 10; max-width: min(420px, calc(100vw - 32px)); }
+  .toast { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; padding: 10px 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); font-size: 13.5px; }
+  .toast.ok { border-left-color: var(--ok); } .toast.bad { border-left-color: var(--bad); } .toast.wait { border-left-color: var(--warn); }
+  .empty { color: var(--muted); font-size: 13.5px; padding: 8px 0; }
+  .tag { font-size: 11.5px; padding: 2px 7px; border-radius: 999px; background: var(--chip); }
+  .tag.ok { color: var(--ok); } .tag.bad { color: var(--bad); } .tag.warn { color: var(--warn); }
+  .steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; font-size: 14px; }
+  .steps li { display: flex; gap: 8px; align-items: baseline; }
+  .steps .dot { width: 18px; flex: none; text-align: center; }
+  .steps .done { color: var(--muted); }
+  .steps .hint { display: block; font-size: 12.5px; color: var(--muted); }
+  @media (max-width: 600px) { .hide-sm { display: none; } main { padding: 12px; } }
+</style>
+<script src="./abi.js"></script>
+<script src="./config.js" onerror="window.VAULT_CONFIG = null"></script>
+</head>
+<body>
+<header>
+  <h1>🔐 Allowance Vault</h1>
+  <span class="chip" id="netChip">Aevum testnet · 44005</span>
+  <span class="chip" id="acctChip">Not connected</span>
+  <button class="primary" id="connectBtn">Connect wallet</button>
+</header>
+<div class="frozen-banner" id="frozenBanner">⛔ Vault frozen. Every agent payment is blocked until you unfreeze.</div>
+
+<main>
+  <section class="card" id="setupCard" style="display:none">
+    <h2>Vault address</h2>
+    <p class="muted">No <code>web/config.js</code> found. Paste your deployed vault address.</p>
+    <input id="vaultInput" placeholder="0x…" />
+    <button style="margin-top:8px" id="vaultSave">Use this vault</button>
+  </section>
+
+  <section class="card">
+    <h2>Getting started</h2>
+    <ol class="steps" id="steps"></ol>
+  </section>
+
+  <section class="card">
+    <h2>Balance</h2>
+    <div class="big" id="vaultBal">–</div>
+    <div class="muted">in vault · wallet holds <span id="walletBal">–</span></div>
+    <label>Amount (tUSD8)</label>
+    <div class="row">
+      <input id="amt" type="number" min="0" step="0.01" placeholder="25" />
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="primary" id="depositBtn">Deposit</button>
+      <button id="withdrawBtn">Withdraw</button>
+    </div>
+    <p class="muted">Deposit approves the exact amount only. No unlimited approvals.</p>
+  </section>
+
+  <section class="card">
+    <h2>Emergency</h2>
+    <p class="muted">Freezing blocks every agent key at once. Use it if a key leaks or an agent misbehaves.</p>
+    <button class="danger" id="freezeBtn" style="width:100%">Freeze all agents</button>
+    <p class="muted" style="margin-top:12px">Contract: <a id="vaultLink" class="mono" target="_blank" rel="noopener">–</a></p>
+  </section>
+
+  <section class="card wide">
+    <h2>Grant an agent key</h2>
+    <div class="row">
+      <div><label>Agent address <span class="muted">or ERC-8004 agent #</span></label><input id="gAgent" placeholder="0x… or 1" /></div>
+      <div><label>Max per payment</label><input id="gPerTx" type="number" value="10" min="0" step="0.01" /></div>
+      <div><label>Max per 24h</label><input id="gDaily" type="number" value="25" min="0" step="0.01" /></div>
+      <div><label>Expires in (hours, ≤ 720)</label><input id="gHours" type="number" value="48" min="1" max="720" /></div>
+    </div>
+    <label>Allowed merchants (one address per line, max 20)</label>
+    <textarea id="gMerchants" placeholder="0x…&#10;0x…"></textarea>
+    <button style="margin-top:10px" id="reviewBtn">Review permissions</button>
+    <div class="review" id="reviewBox"></div>
+  </section>
+
+  <section class="card wide">
+    <h2>Waiting for your approval</h2>
+    <div id="requests" class="empty">Loading…</div>
+  </section>
+
+  <section class="card wide">
+    <h2>Agent keys</h2>
+    <div id="sessions" class="empty">Loading…</div>
+  </section>
+
+  <section class="card wide">
+    <h2>On-chain activity</h2>
+    <div id="activity" class="empty">Loading…</div>
+  </section>
+</main>
+<div id="toasts"></div>
+
+<script type="module">
+import {
+  createPublicClient, createWalletClient, custom, http, defineChain, formatUnits, parseUnits,
+  getAddress, isAddress, BaseError, ContractFunctionRevertedError, parseAbiItem,
+} from "https://esm.sh/viem@2.21.55";
+
+const cfg = window.VAULT_CONFIG || {};
+const ABI = window.VAULT_ABI;
+const EXPLORER = cfg.explorer || "https://explorer-test.qday.info";
+const TOKEN = cfg.token || "0x456569838f1d43009A91ebA4263147Afd7233483";
+const DEC = 6;
+const aevum = defineChain({
+  id: cfg.chainId || 44005, name: "QDay Aevum Testnet",
+  nativeCurrency: { name: "tQDAY", symbol: "tQDAY", decimals: 18 },
+  rpcUrls: { default: { http: [cfg.rpcUrl || "https://rpc-test.qday.info"] } },
+  blockExplorers: { default: { name: "Aevum Explorer", url: EXPLORER } },
+});
+const ERC20 = [
+  { type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "uint256" }] },
+  { type: "function", name: "allowance", stateMutability: "view", inputs: [{ type: "address" }, { type: "address" }], outputs: [{ type: "uint256" }] },
+  { type: "function", name: "approve", stateMutability: "nonpayable", inputs: [{ type: "address" }, { type: "uint256" }], outputs: [{ type: "bool" }] },
+];
+
+const REP_ABI = [
+  { type: "function", name: "getClients", stateMutability: "view", inputs: [{ type: "uint256" }], outputs: [{ type: "address[]" }] },
+  { type: "function", name: "getSummary", stateMutability: "view", inputs: [{ type: "uint256" }, { type: "address[]" }, { type: "string" }, { type: "string" }], outputs: [{ type: "uint64" }, { type: "int128" }, { type: "uint8" }] },
+];
+async function identityCell(owner, agent) {
+  const id = await pub.readContract({ address: VAULT, abi: ABI, functionName: "sessionAgentId", args: [owner, agent] }).catch(() => 0n);
+  if (!id) return `<span class="tag">address only</span>`;
+  let rep = "no reviews yet";
+  if (cfg.reputationRegistry) {
+    try {
+      const clients = await pub.readContract({ address: cfg.reputationRegistry, abi: REP_ABI, functionName: "getClients", args: [id] });
+      if (clients.length) {
+        const [n, v] = await pub.readContract({ address: cfg.reputationRegistry, abi: REP_ABI, functionName: "getSummary", args: [id, clients, "payment", ""] });
+        rep = `⭐ ${(Number(v / 10n ** 16n) / 100).toFixed(0)}/100 · ${n} review${n === 1n ? "" : "s"}`;
+      }
+    } catch {}
+  }
+  const link = cfg.identityRegistry ? `${EXPLORER}/token/${cfg.identityRegistry}/instance/${id}` : "#";
+  return `<a class="tag ok" href="${link}" target="_blank" rel="noopener">ERC-8004 #${id}</a><br><span class="muted">${rep}</span>`;
+}
+
+let VAULT = cfg.vault || localStorageGet("vault");
+const pub = createPublicClient({ chain: aevum, transport: http() });
+let wallet = null, me = null;
+
+const $ = (id) => document.getElementById(id);
+const fmt = (v) => `${Number(formatUnits(v, DEC)).toLocaleString(undefined, { maximumFractionDigits: 6 })} tUSD8`;
+const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+const txLink = (h) => `<a href="${EXPLORER}/tx/${h}" target="_blank" rel="noopener" class="mono">${h.slice(0, 10)}…</a>`;
+const addrLink = (a) => `<a href="${EXPLORER}/address/${a}" target="_blank" rel="noopener" class="mono">${short(a)}</a>`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function localStorageGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
+function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
+
+function toast(msg, kind = "", ms = 7000) {
+  const el = document.createElement("div");
+  el.className = `toast ${kind}`; el.innerHTML = msg;
+  $("toasts").appendChild(el);
+  if (ms) setTimeout(() => el.remove(), ms);
+  return el;
+}
+
+const FRIENDLY = {
+  ZeroAmount: () => "Enter an amount greater than zero.",
+  ZeroAddress: () => "An address is empty, or you tried to make yourself the agent.",
+  InsufficientBalance: ([a, n]) => `Not enough in the vault: ${fmt(a)} available, ${fmt(n)} needed.`,
+  VaultFrozen: () => "The vault is frozen.",
+  NoActiveSession: () => "That agent has no active key.",
+  SessionExpired: () => "That agent's key has expired.",
+  MerchantNotAllowed: ([m]) => `${short(m)} is not an allowed merchant.`,
+  ExceedsPerTxCap: ([c, a]) => `${fmt(a)} is above the per-payment cap of ${fmt(c)}.`,
+  ExceedsDailyCap: ([r, a]) => `${fmt(a)} exceeds today's remaining ${fmt(r)}.`,
+  InvoiceAlreadyPaid: () => "This invoice was already paid.",
+  InvalidSessionParams: () => "Check limits: per-payment > 0, daily ≥ per-payment, expiry within 30 days, at least one merchant.",
+  TooManyMerchants: () => "At most 20 merchants per key.",
+  NotRequestOwner: () => "Only the vault owner can do that.",
+  RequestNotPending: () => "That request was already handled.",
+  RequestAlreadyOpen: () => "A request for this invoice is already pending.",
+  AgentHasNoWallet: ([id]) => `ERC-8004 agent #${id} has no wallet set.`,
+  AgentIdentityMismatch: ([id]) => `This key no longer controls ERC-8004 agent #${id}.`,
+  IdentityRegistryNotSet: () => "This vault has no ERC-8004 registry.",
+};
+function explain(e) {
+  if (e instanceof BaseError) {
+    const r = e.walk((x) => x instanceof ContractFunctionRevertedError);
+    if (r?.data?.errorName) return (FRIENDLY[r.data.errorName] || (() => r.data.errorName))(r.data.args || []);
+    if (/rejected|denied/i.test(e.shortMessage || e.message)) return "You cancelled the request in your wallet.";
+    return e.shortMessage || e.message;
+  }
+  return e?.message || String(e);
+}
+
+async function ensureChain() {
+  const id = await wallet.getChainId();
+  if (id === aevum.id) return;
+  try { await wallet.switchChain({ id: aevum.id }); }
+  catch { await wallet.addChain({ chain: aevum }); }
+}
+
+/** Simulate → send → wait, with live status and plain-language errors. */
+async function tx(label, req) {
+  if (!wallet) return toast("Connect your wallet first.", "bad");
+  let t;
+  try {
+    await ensureChain();
+    const { request } = await pub.simulateContract({ account: me, ...req });
+    t = toast(`⏳ ${label}: confirm in your wallet…`, "wait", 0);
+    const hash = await wallet.writeContract(request);
+    t.innerHTML = `⏳ ${label}: waiting for confirmation ${txLink(hash)}`;
+    const r = await pub.waitForTransactionReceipt({ hash, timeout: 120_000 });
+    t.remove();
+    if (r.status !== "success") throw new Error(`Reverted on-chain ${hash}`);
+    toast(`✅ ${label} confirmed ${txLink(hash)}`, "ok");
+    await refresh();
+    return true;
+  } catch (e) {
+    t?.remove();
+    toast(`❌ ${label}: ${esc(explain(e))}`, "bad", 10000);
+    return false;
+  }
+}
+
+$("connectBtn").onclick = async () => {
+  if (!window.ethereum) return toast("No wallet found. Install MetaMask (or any EVM wallet) and reload.", "bad");
+  wallet = createWalletClient({ chain: aevum, transport: custom(window.ethereum) });
+  [me] = await wallet.requestAddresses();
+  await ensureChain().catch((e) => toast(esc(explain(e)), "bad"));
+  $("acctChip").textContent = short(me); $("acctChip").className = "chip ok";
+  $("connectBtn").textContent = "Connected";
+  window.ethereum.on?.("accountsChanged", () => location.reload());
+  window.ethereum.on?.("chainChanged", () => location.reload());
+  refresh();
+};
+
+$("vaultSave").onclick = () => {
+  const v = $("vaultInput").value.trim();
+  if (!isAddress(v)) return toast("That isn't a valid address.", "bad");
+  VAULT = getAddress(v); localStorageSet("vault", VAULT); $("setupCard").style.display = "none"; refresh();
+};
+
+const amount = () => {
+  const v = $("amt").value;
+  if (!v || Number(v) <= 0) { toast("Enter an amount first.", "bad"); return null; }
+  return parseUnits(v, DEC);
+};
+
+$("depositBtn").onclick = async () => {
+  const a = amount(); if (!a) return;
+  const allowance = await pub.readContract({ address: TOKEN, abi: ERC20, functionName: "allowance", args: [me, VAULT] });
+  if (allowance < a && !(await tx("Approve exact amount", { address: TOKEN, abi: ERC20, functionName: "approve", args: [VAULT, a] }))) return;
+  await tx("Deposit", { address: VAULT, abi: ABI, functionName: "deposit", args: [a] });
+};
+$("withdrawBtn").onclick = () => { const a = amount(); if (a) tx("Withdraw", { address: VAULT, abi: ABI, functionName: "withdraw", args: [a] }); };
+
+let isFrozen = false;
+$("freezeBtn").onclick = () => tx(isFrozen ? "Unfreeze" : "Freeze all agents", { address: VAULT, abi: ABI, functionName: "setFrozen", args: [!isFrozen] });
+
+$("reviewBtn").onclick = async () => {
+  const agentIn = $("gAgent").value.trim();
+  const agentId = /^\d+$/.test(agentIn) ? BigInt(agentIn) : null;
+  let agent = agentIn;
+  if (agentId !== null) {
+    const idAbi = [{ type: "function", name: "getAgentWallet", stateMutability: "view", inputs: [{ type: "uint256" }], outputs: [{ type: "address" }] }];
+    agent = cfg.identityRegistry ? await pub.readContract({ address: cfg.identityRegistry, abi: idAbi, functionName: "getAgentWallet", args: [agentId] }).catch(() => "") : "";
+    if (!agent || /^0x0+$/.test(agent)) { $("reviewBox").classList.add("show"); $("reviewBox").innerHTML = `<div style="color:var(--bad)">• ERC-8004 agent #${agentId} not found or has no wallet.</div>`; return; }
+  }
+  const merchants = $("gMerchants").value.split(/[\s,]+/).filter(Boolean);
+  const errs = [];
+  if (!isAddress(agent)) errs.push("Agent address is invalid.");
+  const bad = merchants.filter((m) => !isAddress(m));
+  if (!merchants.length) errs.push("Add at least one merchant.");
+  if (bad.length) errs.push(`Invalid merchant address: ${bad.map(esc).join(", ")}`);
+  const perTx = Number($("gPerTx").value), daily = Number($("gDaily").value), hours = Number($("gHours").value);
+  if (!(perTx > 0)) errs.push("Per-payment cap must be above zero.");
+  if (daily < perTx) errs.push("Daily cap must be at least the per-payment cap.");
+  if (!(hours >= 1 && hours <= 720)) errs.push("Expiry must be between 1 and 720 hours.");
+  const box = $("reviewBox");
+  box.classList.add("show");
+  if (errs.length) { box.innerHTML = errs.map((e) => `<div style="color:var(--bad)">• ${e}</div>`).join(""); return; }
+  const exp = new Date(Date.now() + hours * 3600e3);
+  box.innerHTML = `
+    <strong>You're about to let ${agentId !== null ? `ERC-8004 agent <b>#${agentId}</b> (wallet ${addrLink(getAddress(agent))})` : addrLink(getAddress(agent))} spend from your vault without asking, within these limits:</strong>
+    <ul>
+      <li>Up to <b>${perTx} tUSD8</b> per payment. Anything larger needs your approval.</li>
+      <li>Up to <b>${daily} tUSD8</b> in any 24-hour window.</li>
+      <li>Only to: ${merchants.map((m) => addrLink(getAddress(m))).join(", ")}</li>
+      <li>Until <b>${exp.toLocaleString()}</b>. You can revoke any time.</li>
+    </ul>
+    <p class="muted">Granting again for the same agent replaces these limits and its merchant list.${agentId !== null ? " Bound to the identity: if the agent rotates its wallet or the identity changes hands, this key stops working." : ""}</p>
+    <button class="primary" id="grantBtn">Grant key</button>`;
+  $("grantBtn").onclick = async () => {
+    const block = await pub.getBlock();
+    const limits = [parseUnits(String(perTx), DEC), parseUnits(String(daily), DEC), block.timestamp + BigInt(Math.round(hours * 3600)), merchants.map(getAddress)];
+    const ok = await tx(agentId !== null ? `Grant key to agent #${agentId}` : "Grant agent key", agentId !== null
+      ? { address: VAULT, abi: ABI, functionName: "grantSessionToAgent", args: [agentId, ...limits] }
+      : { address: VAULT, abi: ABI, functionName: "grantSession", args: [getAddress(agent), ...limits] });
+    if (ok) box.classList.remove("show");
+  };
+};
+
+// Aevum's RPC caps eth_getLogs at 1,000 blocks per request: fetch in chunks.
+const LOG_STEP = 1000n;
+async function logs(event, args) {
+  const from = BigInt(cfg.deployBlock || 0);
+  const latest = await pub.getBlockNumber();
+  const ev = parseAbiItem(event);
+  const ranges = [];
+  for (let s = from; s <= latest; s += LOG_STEP) ranges.push([s, s + LOG_STEP - 1n > latest ? latest : s + LOG_STEP - 1n]);
+  const out = [];
+  for (let i = 0; i < ranges.length; i += 6) {
+    const batch = await Promise.all(ranges.slice(i, i + 6).map(([a, b]) => pub.getLogs({ address: VAULT, event: ev, args, fromBlock: a, toBlock: b })));
+    batch.forEach((l) => out.push(...l));
+  }
+  return out;
+}
+
+function renderSteps(st) {
+  const items = [
+    ["Connect your wallet", st.connected, "Use the button at the top right."],
+    ["Switch to Aevum testnet (44005)", st.network, "Your wallet will be asked to add or switch the network."],
+    ["Get tQDAY for gas", st.gas, `Free from the <a href="https://faucet.qday.info/en" target="_blank" rel="noopener">faucet</a> (5 per day).`],
+    ["Hold some tUSD8", st.usd, "The stablecoin your agents will spend."],
+    ["Deposit into the vault", st.funded, "Agents can only spend what's in here."],
+    ["Grant an agent key", st.agent, "Set caps, merchants and expiry below."],
+  ];
+  const next = items.findIndex((i) => !i[1]);
+  $("steps").innerHTML = items.map(([t, ok, h], i) => `<li class="${ok ? "done" : ""}"><span class="dot">${ok ? "✅" : i === next ? "👉" : "○"}</span><span>${t}${!ok && i === next ? `<span class="hint">${h}</span>` : ""}</span></li>`).join("")
+    + (next === -1 ? `<li><span class="dot">🎉</span><span>All set. Run the agent and watch payments appear below.</span></li>` : "");
+}
+
+async function refresh() {
+  if (!VAULT) { $("setupCard").style.display = ""; return; }
+  $("vaultLink").href = `${EXPLORER}/address/${VAULT}`; $("vaultLink").textContent = short(VAULT);
+  const owner = me || cfg.owner;
+  const st = { connected: !!me };
+  if (me) {
+    st.network = (await wallet.getChainId().catch(() => 0)) === aevum.id;
+    st.gas = (await pub.getBalance({ address: me }).catch(() => 0n)) > 0n;
+  }
+  renderSteps(st);
+  if (!owner) {
+    for (const id of ["requests", "sessions", "activity"]) $(id).innerHTML = `<div class="empty">Connect your wallet to see your vault.</div>`;
+    return;
+  }
+  try {
+    const [vb, wb, fr] = await Promise.all([
+      pub.readContract({ address: VAULT, abi: ABI, functionName: "balanceOf", args: [owner] }),
+      pub.readContract({ address: TOKEN, abi: ERC20, functionName: "balanceOf", args: [owner] }),
+      pub.readContract({ address: VAULT, abi: ABI, functionName: "frozen", args: [owner] }),
+    ]);
+    $("vaultBal").textContent = fmt(vb); $("walletBal").textContent = fmt(wb);
+    if (me) { st.usd = wb > 0n || vb > 0n; st.funded = vb > 0n; }
+    isFrozen = fr; $("frozenBanner").classList.toggle("show", fr);
+    $("freezeBtn").textContent = fr ? "Unfreeze vault" : "Freeze all agents";
+    $("freezeBtn").className = fr ? "primary" : "danger";
+    const [agents] = await Promise.all([renderSessions(owner), renderRequests(owner), renderActivity(owner)]);
+    if (me) { st.agent = agents > 0; renderSteps(st); }
+  } catch (e) {
+    toast(`Couldn't load vault data: ${esc(explain(e))}`, "bad");
+  }
+}
+
+async function renderSessions(owner) {
+  const granted = await logs("event SessionGranted(address indexed owner, address indexed agent, uint256 perTxCap, uint256 dailyCap, uint64 expiry, address[] merchants)", { owner });
+  const latestMerchants = new Map();
+  for (const l of granted) latestMerchants.set(l.args.agent, l.args.merchants);
+  if (!latestMerchants.size) { $("sessions").innerHTML = `<div class="empty">No agent keys yet.</div>`; return 0; }
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  const rows = await Promise.all([...latestMerchants.keys()].map(async (agent) => {
+    const [perTx, daily, , , expiry, , active] = await pub.readContract({ address: VAULT, abi: ABI, functionName: "sessions", args: [owner, agent] });
+    const remaining = await pub.readContract({ address: VAULT, abi: ABI, functionName: "remainingToday", args: [owner, agent] });
+    const idCell = await identityCell(owner, agent);
+    const expired = expiry <= now;
+    const status = !active ? `<span class="tag bad">revoked</span>` : expired ? `<span class="tag warn">expired</span>` : isFrozen ? `<span class="tag bad">frozen</span>` : `<span class="tag ok">active</span>`;
+    const used = active && !expired ? Number(daily - remaining) / Number(daily || 1n) * 100 : 0;
+    return `<tr>
+      <td>${addrLink(agent)}<br>${status}</td>
+      <td>${idCell}</td>
+      <td>${fmt(perTx)}</td>
+      <td>${fmt(remaining)} left of ${fmt(daily)}<div class="bar"><div style="width:${used.toFixed(0)}%"></div></div></td>
+      <td class="hide-sm">${latestMerchants.get(agent).map(addrLink).join("<br>")}</td>
+      <td class="hide-sm">${new Date(Number(expiry) * 1000).toLocaleString()}</td>
+      <td>${active ? `<button data-revoke="${agent}">Revoke</button>` : ""}</td></tr>`;
+  }));
+  $("sessions").innerHTML = `<table><tr><th>Agent</th><th>Identity</th><th>Per payment</th><th>Today</th><th class="hide-sm">Merchants</th><th class="hide-sm">Expires</th><th></th></tr>${rows.join("")}</table>`;
+  document.querySelectorAll("[data-revoke]").forEach((b) => b.onclick = () => tx("Revoke agent key", { address: VAULT, abi: ABI, functionName: "revokeSession", args: [b.dataset.revoke] }));
+  return latestMerchants.size;
+}
+
+async function renderRequests(owner) {
+  const reqs = await logs("event PaymentRequested(uint256 indexed requestId, address indexed owner, address indexed agent, address merchant, uint256 amount, bytes32 invoiceId)", { owner });
+  const pending = [];
+  for (const l of reqs) {
+    const r = await pub.readContract({ address: VAULT, abi: ABI, functionName: "requests", args: [l.args.requestId] });
+    if (Number(r[5]) === 1) pending.push(l);
+  }
+  if (!pending.length) { $("requests").innerHTML = `<div class="empty">Nothing waiting. Agents are staying within their limits.</div>`; return; }
+  $("requests").innerHTML = `<table><tr><th>#</th><th>Agent</th><th>Pay</th><th>To</th><th class="hide-sm">Invoice</th><th></th></tr>${pending.map((l) => `
+    <tr><td>${l.args.requestId}</td><td>${addrLink(l.args.agent)}</td><td><b>${fmt(l.args.amount)}</b></td><td>${addrLink(l.args.merchant)}</td>
+    <td class="hide-sm mono">${l.args.invoiceId.slice(0, 10)}… ${txLink(l.transactionHash)}</td>
+    <td class="row"><button class="primary" data-approve="${l.args.requestId}">Approve</button><button data-reject="${l.args.requestId}">Reject</button></td></tr>`).join("")}</table>`;
+  document.querySelectorAll("[data-approve]").forEach((b) => b.onclick = () => tx(`Approve request #${b.dataset.approve}`, { address: VAULT, abi: ABI, functionName: "approveRequest", args: [BigInt(b.dataset.approve)] }));
+  document.querySelectorAll("[data-reject]").forEach((b) => b.onclick = () => tx(`Reject request #${b.dataset.reject}`, { address: VAULT, abi: ABI, functionName: "rejectRequest", args: [BigInt(b.dataset.reject)] }));
+}
+
+async function renderActivity(owner) {
+  const [paid, granted, revoked, frozen, relayed] = await Promise.all([
+    logs("event PaymentExecuted(address indexed owner, address indexed agent, address indexed merchant, uint256 amount, bytes32 invoiceId, uint256 requestId)", { owner }),
+    logs("event SessionGranted(address indexed owner, address indexed agent, uint256 perTxCap, uint256 dailyCap, uint64 expiry, address[] merchants)", { owner }),
+    logs("event SessionRevoked(address indexed owner, address indexed agent)", { owner }),
+    logs("event FrozenSet(address indexed owner, bool frozen)", { owner }),
+    logs("event PaymentRelayed(bytes32 indexed invoiceId, address indexed agent, address indexed relayer)"),
+  ]);
+  const relayedTx = new Set(relayed.map((l) => l.transactionHash));
+  const MAX = 2n ** 256n - 1n;
+  const items = [
+    ...paid.map((l) => ({ l, what: `💸 ${fmt(l.args.amount)} paid to ${addrLink(l.args.merchant)} by ${addrLink(l.args.agent)} ${l.args.requestId !== MAX ? '<span class="tag ok">you approved</span>' : relayedTx.has(l.transactionHash) ? '<span class="tag">gasless · x402</span>' : '<span class="tag">auto</span>'}` })),
+    ...granted.map((l) => ({ l, what: `🔑 Key granted to ${addrLink(l.args.agent)} (≤ ${fmt(l.args.perTxCap)}/payment, ≤ ${fmt(l.args.dailyCap)}/day)` })),
+    ...revoked.map((l) => ({ l, what: `🚫 Key revoked for ${addrLink(l.args.agent)}` })),
+    ...frozen.map((l) => ({ l, what: l.args.frozen ? "⛔ Vault frozen" : "▶️ Vault unfrozen" })),
+  ].sort((a, b) => Number(b.l.blockNumber - a.l.blockNumber) || b.l.logIndex - a.l.logIndex).slice(0, 40);
+  $("activity").innerHTML = items.length
+    ? `<table><tr><th>Event</th><th>Block</th><th>Tx</th></tr>${items.map((i) => `<tr><td>${i.what}</td><td class="mono">${i.l.blockNumber}</td><td>${txLink(i.l.transactionHash)}</td></tr>`).join("")}</table>`
+    : `<div class="empty">No activity yet.</div>`;
+}
+
+refresh();
+setInterval(() => { if (document.visibilityState === "visible") refresh(); }, 15000);
+</script>
+</body>
+</html>
